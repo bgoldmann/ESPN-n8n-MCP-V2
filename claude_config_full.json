@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "espn-full": {
+      "command": "node",
+      "args": ["/Users/berniegoldmann/Desktop/Project/mcp/ESPN MCP V2/dist/full-espn-mcp-server.js"]
+    }
+  }
+}

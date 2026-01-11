@@ -1,0 +1,173 @@
+# ESPN MCP Server v2.0 - Docker Compose Configuration
+version: '3.8'
+
+services:
+  espn-mcp-server:
+    image: node:18-alpine
+    container_name: espn-mcp-server-v2
+    working_dir: /app
+    command: >
+      sh -c "
+        apk add --no-cache dumb-init curl &&
+        addgroup -g 1001 -S nodejs && adduser -S espn-mcp -u 1001 &&
+        npm ci --only=production &&
+        chown -R espn-mcp:nodejs /app &&
+        su espn-mcp -c 'node dist/server.js'
+      "
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - ESPN_MCP_CACHE_TTL=30
+      - ESPN_MCP_CACHE_MAX=500
+      - ESPN_MCP_RATE_LIMIT_QPS=1
+      - ESPN_MCP_FANTASY_RATE_LIMIT=2
+      - ESPN_MCP_NEWS_RATE_LIMIT=5
+      - ESPN_MCP-seARCH_CACHE_TTL=300
+      - ESPN_MCP_FANTASY_CACHE_TTL=60
+      - ESPN_MCP_NEWS_CACHE_TTL=60
+      - ESPN_MCP_ODDS_CACHE_TTL=30
+      - ESPN_MCP_ODDS_PRE_GAME_CACHE_TTL=300
+      - ESPN_MCP_ODDS_PROVIDER_PREFERENCE=ESPN BET
+      - ESPN_MCP_ODDS_FALLBACK_PROVIDERS=Caesars,William Hill,Bet365
+      - ESPN_MCP_ODDS_MOVEMENT_TRACKING=true
+      - THE_ODDS_API_KEY=${THE_ODDS_API_KEY}
+      - THE_ODDS_API_BASE_URL=https://api.the-odds-api.com/v4
+      - THE_ODDS_API_RATE_LIMIT=100
+      - THE_ODDS_API_CACHE_TTL=30
+      - THE_ODDS_API_PREFERRED_REGIONS=us
+      - THE_ODDS_API_PREFERRED_MARKETS=h2h,spreads,totals
+      - OPENWEATHERMAP_API_KEY=${OPENWEATHERMAP_API_KEY}
+      - OPENWEATHERMAP_BASE_URL=https://api.openweathermap.org/data
+      - OPENWEATHERMAP_DEFAULT_UNITS=imperial
+      - OPENWEATHERMAP_DEFAULT_LANG=en
+      - OPENWEATHERMAP_CACHE_TTL=600
+      - OPENWEATHERMAP_FORECAST_CACHE_TTL=3600
+      - OPENWEATHERMAP_HISTORICAL_CACHE_TTL=86400
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    networks:
+      - espn-mcp-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "com.espn.mcp.server.version=2.0.0"
+      - "com.espn.mcp.server.description=ESPN Model Context Protocol Server v2.0"
+      - "traefik.enable=true"
+      - "traefik.http.routers.espn-mcp.rule=Host(`espn-mcp.local`)"
+      - "traefik.http.services.espn-mcp.loadbalancer.server.port=3000"
+
+  # Optional: Redis for distributed caching
+  redis:
+    image: redis:7-alpine
+    container_name: espn-mcp-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - espn-mcp-network
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    labels:
+      - "com.espn.mcp.redis.enabled=false"
+
+  # n8n Workflow Automation
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: espn-mcp-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_LOG_LEVEL=info
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=espn_mcp_admin_2024!
+      - DB_TYPE=sqlite
+      - DB_SQLITE_DATABASE=/home/node/.n8n/database.sqlite
+      - EXECUTIONS_PROCESS=main
+      - EXECUTIONS_MODE=queue
+      - EXECUTIONS_TIMEOUT=3600
+      - QUEUE_BULL_REDIS_HOST=redis
+      - QUEUE_BULL_REDIS_PORT=6379
+      - QUEUE_BULL_REDIS_DB=1
+      - WEBHOOK_URL=http://n8n:5678/
+      - N8N_USER_FOLDER=/home/node/.n8n
+      - N8N_EDITOR_BASE_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=America/New_York
+      - N8N_ENCRYPTION_KEY=espn_mcp_encryption_key_2024_secure
+      - N8N_METRICS=true
+      - N8N_METRICS_PREFIX=n8n_espn_mcp
+      - ESPN_MCP_BASE_URL=http://espn-mcp-server-v2:3000
+      - ESPN_MCP_HEALTH_CHECK_URL=http://espn-mcp-server-v2:3000/health
+      - ESPN_MCP_TIMEOUT=30000
+      - SPORTS_ANALYSIS_ENABLED=true
+      - SPORTS_ANALYSIS_CONFIDENCE_THRESHOLD=75
+      - BETTING_ANALYSIS_ENABLED=true
+      - N8N_WORKFLOW_AUTOMATION_ENABLED=true
+      - N8N_WORKFLOW_SCHEDULER_ENABLED=true
+      - ESPN_MCP_WORKFLOW_SCHEDULE=0 */6 * * *
+      - N8N_MAX_EXECUTION_TIMEOUT=7200
+      - NODE_OPTIONS=--max-old-space-size=4096
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflows:/home/node/.n8n/workflows:ro
+    networks:
+      - espn-mcp-network
+    depends_on:
+      - redis
+      - espn-mcp-server
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "com.espn.mcp.n8n.version=latest"
+      - "com.espn.mcp.n8n.description=ESPN MCP n8n Workflow Automation"
+      - "traefik.enable=true"
+      - "traefik.http.routers.n8n.rule=Host(`n8n.local`)"
+      - "traefik.http.services.n8n.loadbalancer.server.port=5678"
+
+  # Optional: Nginx reverse proxy
+  nginx:
+    image: nginx:alpine
+    container_name: espn-mcp-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    networks:
+      - espn-mcp-network
+    depends_on:
+      - espn-mcp-server
+    labels:
+      - "com.espn.mcp.nginx.enabled=false"
+
+networks:
+  espn-mcp-network:
+    driver: bridge
+    name: espn-mcp-network
+
+volumes:
+  redis_data:
+    driver: local
+    name: espn-mcp-redis-data
+  n8n_data:
+    driver: local
+    name: espn-mcp-n8n-data

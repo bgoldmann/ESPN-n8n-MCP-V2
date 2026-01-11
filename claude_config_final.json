@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "espn": {
+      "command": "node",
+      "args": ["/Users/berniegoldmann/Desktop/Project/mcp/ESPN MCP V2/dist/minimal-mcp-server.js"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "espn-debug": {
+      "command": "node",
+      "args": ["dist/debug-mcp-server.js"],
+      "cwd": "/Users/berniegoldmann/Desktop/Project/mcp/ESPN MCP V2"
+    }
+  }
+}

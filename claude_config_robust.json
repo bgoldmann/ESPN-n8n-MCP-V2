@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "espn-mcp-server-v2": {
+      "command": "node",
+      "args": ["dist/robust-mcp-server.js"],
+      "cwd": "/Users/berniegoldmann/Desktop/Project/mcp/ESPN MCP V2",
+      "env": {
+        "NODE_ENV": "production",
+        "PORT": "3000",
+        "THE_ODDS_API_KEY": "b86067f97aea92339c404f4cdd09139b",
+        "OPENWEATHERMAP_API_KEY": "1dc14a5f84d09c1bcb0792154523eab4",
+        "ESPN_MCP_CACHE_TTL": "30",
+        "ESPN_MCP_CACHE_MAX": "500",
+        "ESPN_MCP_RATE_LIMIT_QPS": "1"
+      }
+    }
+  }
+}

@@ -1,0 +1,1043 @@
+{
+  "name": "ESPN MCP Multi-Sport AI Workflow Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "f4a1b2c3-d4e5-f6g7-h8i9-j0k1l2m3n4o5",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "sports",
+              "value": "nfl,nba,mlb,nhl,soccer,ncaaf,ncaab"
+            },
+            {
+              "name": "date",
+              "value": "today"
+            },
+            {
+              "name": "espn_mcp_base_url",
+              "value": "http://espn-mcp-server-v2:3000"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6",
+      "name": "Initialize Variables",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.espn_mcp_base_url }}/tools/get_scoreboard",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sport",
+              "value": "={{ $json.sports }}"
+            },
+            {
+              "name": "date",
+              "value": "={{ $json.date }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3
+          }
+        }
+      },
+      "id": "b2c3d4e5-f6g7-h8i9-j0k1-l2m3n4o5p6q7",
+      "name": "Get Scoreboard Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c3d4e5f6-g7h8-i9j0-k1l2-m3n4o5p6q7r8",
+              "leftValue": "={{ $json.games }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3d4e5f6-g7h8-i9j0-k1l2-m3n4o5p6q7r8",
+      "name": "Check Games Available",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "d4e5f6g7-h8i9-j0k1-l2m3-n4o5p6q7r8s9",
+      "name": "Split Games",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "game_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "home_team_id",
+              "value": "={{ $json.competitions[0].competitors[0].id }}"
+            },
+            {
+              "name": "away_team_id",
+              "value": "={{ $json.competitions[0].competitors[1].id }}"
+            },
+            {
+              "name": "home_team_name",
+              "value": "={{ $json.competitions[0].competitors[0].team.displayName }}"
+            },
+            {
+              "name": "away_team_name",
+              "value": "={{ $json.competitions[0].competitors[1].team.displayName }}"
+            },
+            {
+              "name": "sport",
+              "value": "={{ $json.sport }}"
+            },
+            {
+              "name": "venue",
+              "value": "={{ $json.competitions[0].venue.fullName }}"
+            },
+            {
+              "name": "game_date",
+              "value": "={{ $json.competitions[0].date }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e5f6g7h8-i9j0-k1l2-m3n4-o5p6q7r8s9t0",
+      "name": "Extract Game Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_team_info",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "team_id",
+              "value": "={{ $json.home_team_id }}"
+            },
+            {
+              "name": "sport",
+              "value": "={{ $json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "f6g7h8i9-j0k1-l2m3-n4o5-p6q7r8s9t0u1",
+      "name": "Get Home Team Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_team_info",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "team_id",
+              "value": "={{ $json.away_team_id }}"
+            },
+            {
+              "name": "sport",
+              "value": "={{ $json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "g7h8i9j0-k1l2-m3n4-o5p6-q7r8s9t0u1v2",
+      "name": "Get Away Team Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_team_stats",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "team_id",
+              "value": "={{ $('Extract Game Data').item.json.home_team_id }}"
+            },
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "h8i9j0k1-l2m3-n4o5-p6q7-r8s9t0u1v2w3",
+      "name": "Get Home Team Stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_team_stats",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "team_id",
+              "value": "={{ $('Extract Game Data').item.json.away_team_id }}"
+            },
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "i9j0k1l2-m3n4-o5p6-q7r8-s9t0u1v2w3x4",
+      "name": "Get Away Team Stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_injuries",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "j0k1l2m3-n4o5-p6q7-r8s9-t0u1v2w3x4y5",
+      "name": "Get Injury Reports",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_game_odds",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "k1l2m3n4-o5p6-q7r8-s9t0-u1v2w3x4y5z6",
+      "name": "Get Game Odds",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_current_weather",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "location",
+              "value": "={{ $('Extract Game Data').item.json.venue }}"
+            },
+            {
+              "name": "units",
+              "value": "imperial"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "l2m3n4o5-p6q7-r8s9-t0u1-v2w3x4y5z6a7",
+      "name": "Get Weather Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_matchup_analysis",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            },
+            {
+              "name": "team_id",
+              "value": "={{ $('Extract Game Data').item.json.home_team_id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "m3n4o5p6-q7r8-s9t0-u1v2-w3x4y5z6a7b8",
+      "name": "Get Matchup Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Initialize Variables').item.json.espn_mcp_base_url }}/tools/get_league_news",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sport",
+              "value": "={{ $('Extract Game Data').item.json.sport }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "n4o5p6q7-r8s9-t0u1-v2w3-x4y5z6a7b8c9",
+      "name": "Get League News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AI Analysis Engine for Sports Betting Predictions\nconst gameData = $('Extract Game Data').item.json;\nconst homeTeamInfo = $('Get Home Team Info').item.json;\nconst awayTeamInfo = $('Get Away Team Info').item.json;\nconst homeTeamStats = $('Get Home Team Stats').item.json;\nconst awayTeamStats = $('Get Away Team Stats').item.json;\nconst injuries = $('Get Injury Reports').item.json;\nconst odds = $('Get Game Odds').item.json;\nconst weather = $('Get Weather Data').item.json;\nconst matchupAnalysis = $('Get Matchup Analysis').item.json;\nconst news = $('Get League News').item.json;\n\n// Calculate AI Confidence Score\nfunction calculateAIConfidence(homeTeam, awayTeam, homeStats, awayStats, injuries, odds, weather, matchup) {\n  let confidence = 50; // Base confidence\n  \n  // Team Strength Analysis (25% weight)\n  if (homeStats && awayStats) {\n    const homeWinRate = homeStats.winRate || 0.5;\n    const awayWinRate = awayStats.winRate || 0.5;\n    const strengthDiff = Math.abs(homeWinRate - awayWinRate);\n    confidence += (strengthDiff * 25);\n  }\n  \n  // Injury Impact Analysis (20% weight)\n  if (injuries && injuries.length > 0) {\n    const criticalInjuries = injuries.filter(injury => \n      injury.severity === 'high' || injury.position === 'QB' || injury.position === 'PG'\n    ).length;\n    confidence -= (criticalInjuries * 5);\n  }\n  \n  // Weather Impact (15% weight for outdoor sports)\n  if (weather && (gameData.sport === 'nfl' || gameData.sport === 'ncaaf' || gameData.sport === 'mlb')) {\n    if (weather.temperature < 32 || weather.temperature > 90) {\n      confidence -= 10;\n    }\n    if (weather.windSpeed > 20) {\n      confidence -= 5;\n    }\n  }\n  \n  // Odds Value Analysis (20% weight)\n  if (odds && odds.length > 0) {\n    const homeOdds = odds.find(o => o.team === gameData.home_team_name);\n    const awayOdds = odds.find(o => o.team === gameData.away_team_name);\n    \n    if (homeOdds && awayOdds) {\n      const impliedHomeProb = 1 / homeOdds.moneyline;\n      const impliedAwayProb = 1 / awayOdds.moneyline;\n      const valueThreshold = 0.1;\n      \n      if (impliedHomeProb > 0.6) {\n        confidence += 15;\n      } else if (impliedAwayProb > 0.6) {\n        confidence += 15;\n      }\n    }\n  }\n  \n  // Recent Form Analysis (20% weight)\n  if (homeStats && awayStats && homeStats.recentForm && awayStats.recentForm) {\n    const homeForm = homeStats.recentForm.split('').filter(r => r === 'W').length / 5;\n    const awayForm = awayStats.recentForm.split('').filter(r => r === 'W').length / 5;\n    const formDiff = Math.abs(homeForm - awayForm);\n    confidence += (formDiff * 20);\n  }\n  \n  return Math.min(Math.max(confidence, 0), 100);\n}\n\n// Generate AI Prediction\nfunction generateAIPrediction() {\n  const confidence = calculateAIConfidence(\n    homeTeamInfo, awayTeamInfo, homeTeamStats, awayTeamStats, \n    injuries, odds, weather, matchupAnalysis\n  );\n  \n  // Determine predicted winner based on confidence and data\n  let predictedWinner = gameData.home_team_name;\n  let bestBetType = 'moneyline';\n  let bestBetValue = `${gameData.home_team_name} ML`;\n  \n  if (odds && odds.length > 0) {\n    const homeOdds = odds.find(o => o.team === gameData.home_team_name);\n    const awayOdds = odds.find(o => o.team === gameData.away_team_name);\n    \n    if (homeOdds && awayOdds) {\n      const homeValue = 1 / homeOdds.moneyline;\n      const awayValue = 1 / awayOdds.moneyline;\n      \n      if (awayValue > homeValue + 0.1) {\n        predictedWinner = gameData.away_team_name;\n        bestBetValue = `${gameData.away_team_name} ML`;\n      }\n    }\n  }\n  \n  return {\n    predictedWinner,\n    confidence: Math.round(confidence),\n    bestBetType,\n    bestBetValue,\n    reasoning: generateReasoning()\n  };\n}\n\nfunction generateReasoning() {\n  const reasons = [];\n  \n  if (homeTeamStats && awayTeamStats) {\n    const homeWinRate = homeTeamStats.winRate || 0.5;\n    const awayWinRate = awayStats.winRate || 0.5;\n    \n    if (Math.abs(homeWinRate - awayWinRate) > 0.2) {\n      reasons.push(`Significant win rate difference: ${(homeWinRate * 100).toFixed(1)}% vs ${(awayWinRate * 100).toFixed(1)}%`);\n    }\n  }\n  \n  if (injuries && injuries.length > 0) {\n    const criticalInjuries = injuries.filter(injury => injury.severity === 'high');\n    if (criticalInjuries.length > 0) {\n      reasons.push(`${criticalInjuries.length} critical injuries affecting team performance`);\n    }\n  }\n  \n  if (weather) {\n    if (weather.temperature < 32) {\n      reasons.push('Extreme cold weather conditions');\n    } else if (weather.temperature > 90) {\n      reasons.push('Extreme heat weather conditions');\n    }\n    \n    if (weather.windSpeed > 20) {\n      reasons.push('High wind conditions affecting play');\n    }\n  }\n  \n  if (odds && odds.length > 0) {\n    const homeOdds = odds.find(o => o.team === gameData.home_team_name);\n    if (homeOdds && homeOdds.moneyline > 150) {\n      reasons.push('Value found in home team moneyline odds');\n    }\n  }\n  \n  return reasons.join('; ');\n}\n\n// Generate comprehensive analysis\nconst prediction = generateAIPrediction();\n\nconst analysis = {\n  game: `${gameData.away_team_name} vs ${gameData.home_team_name}`,\n  sport: gameData.sport.toUpperCase(),\n  date: gameData.game_date,\n  venue: gameData.venue,\n  weather: weather ? {\n    temperature: weather.temperature,\n    conditions: weather.description,\n    windSpeed: weather.windSpeed\n  } : null,\n  teamAnalysis: {\n    home: {\n      name: gameData.home_team_name,\n      stats: homeTeamStats,\n      info: homeTeamInfo\n    },\n    away: {\n      name: gameData.away_team_name,\n      stats: awayTeamStats,\n      info: awayTeamInfo\n    }\n  },\n  injuries: injuries || [],\n  odds: odds || [],\n  matchupAnalysis: matchupAnalysis || null,\n  news: news || [],\n  aiPrediction: prediction,\n  timestamp: new Date().toISOString()\n};\n\nreturn analysis;"
+      },
+      "id": "o5p6q7r8-s9t0-u1v2-w3x4-y5z6a7b8c9d0",
+      "name": "AI Analysis Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "analysis_summary",
+              "value": "={{ JSON.stringify($json) }}"
+            },
+            {
+              "name": "prediction_confidence",
+              "value": "={{ $json.aiPrediction.confidence }}"
+            },
+            {
+              "name": "predicted_winner",
+              "value": "={{ $json.aiPrediction.predictedWinner }}"
+            },
+            {
+              "name": "best_bet",
+              "value": "={{ $json.aiPrediction.bestBetValue }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "p6q7r8s9-t0u1-v2w3-x4y5-z6a7b8c9d0e1",
+      "name": "Format Analysis Results",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "q7r8s9t0-u1v2-w3x4-y5z6-a7b8c9d0e1f2",
+              "leftValue": "={{ $json.prediction_confidence }}",
+              "rightValue": "75",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "q7r8s9t0-u1v2-w3x4-y5z6-a7b8c9d0e1f2",
+      "name": "High Confidence Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "r8s9t0u1-v2w3-x4y5-z6a7-b8c9d0e1f2g3",
+      "name": "Aggregate All Games",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Global Summary Report Generator\nconst allGames = $input.all();\n\n// Sort games by confidence level\nconst sortedGames = allGames.sort((a, b) => \n  parseInt(b.json.prediction_confidence) - parseInt(a.json.prediction_confidence)\n);\n\n// Generate Top 3 Best Value Bets\nconst topBets = sortedGames.slice(0, 3).map(game => ({\n  game: JSON.parse(game.json.analysis_summary).game,\n  confidence: game.json.prediction_confidence,\n  predictedWinner: game.json.predicted_winner,\n  bestBet: game.json.best_bet,\n  reasoning: JSON.parse(game.json.analysis_summary).aiPrediction.reasoning\n}));\n\n// Generate AI Confidence Leaderboard\nconst confidenceLeaderboard = sortedGames.map((game, index) => ({\n  rank: index + 1,\n  game: JSON.parse(game.json.analysis_summary).game,\n  confidence: game.json.prediction_confidence,\n  predictedWinner: game.json.predicted_winner\n}));\n\n// Identify Games to Avoid (low confidence or conflicting data)\nconst gamesToAvoid = allGames.filter(game => \n  parseInt(game.json.prediction_confidence) < 60\n).map(game => ({\n  game: JSON.parse(game.json.analysis_summary).game,\n  confidence: game.json.prediction_confidence,\n  reason: 'Low confidence due to conflicting indicators'\n}));\n\n// Weather/Injury Alerts\nconst weatherAlerts = [];\nconst injuryAlerts = [];\n\nallGames.forEach(game => {\n  const analysis = JSON.parse(game.json.analysis_summary);\n  \n  if (analysis.weather && (analysis.weather.temperature < 32 || analysis.weather.temperature > 90)) {\n    weatherAlerts.push({\n      game: analysis.game,\n      alert: `Extreme temperature: ${analysis.weather.temperature}°F`\n    });\n  }\n  \n  if (analysis.injuries && analysis.injuries.length > 0) {\n    const criticalInjuries = analysis.injuries.filter(injury => injury.severity === 'high');\n    if (criticalInjuries.length > 0) {\n      injuryAlerts.push({\n        game: analysis.game,\n        alert: `${criticalInjuries.length} critical injuries` det\n      });\n    }\n  }\n});\n\n// Calculate Overall Day Outlook\nconst avgConfidence = allGames.reduce((sum, game) => \n  sum + parseInt(game.json.prediction_confidence), 0) / allGames.length;\n\nconst highConfidenceGames = allGames.filter(game => \n  parseInt(game.json.prediction_confidence) >= 75\n).length;\n\nconst expectedProfitability = avgConfidence > 70 ? 'High' : avgConfidence > 60 ? 'Medium' : 'Low';\nconst volatilityLevel = allGames.length > 10 ? 'High' : allGames.length > 5 ? 'Medium' : 'Low';\n\nconst globalSummary = {\n  reportDate: new Date().toISOString(),\n  totalGamesAnalyzed: allGames.length,\n  averageConfidence: Math.round(avgConfidence),\n  expectedProfitability,\n  volatilityLevel,\n  top3BestValueBets: topBets,\n  aiConfidenceLeaderboard: confidenceLeaderboard,\n  gamesToAvoid: gamesToAvoid,\n  weatherAlerts: weatherAlerts,\n  injuryAlerts: injuryAlerts,\n  overallDayOutlook: {\n    expectedProfitabilityRange: `${expectedProfitability} (${Math.round(avgConfidence)}% avg confidence)`,\n    volatilityLevel: `${volatilityLevel} (${allGames.length} games analyzed)`,\n    highConfidenceGames: `${highConfidenceGames} games with 75%+ confidence`,\n    recommendation: avgConfidence > 70 ? \n      'Strong betting opportunities available' : \n      avgConfidence > 60 ? \n        'Moderate betting opportunities with careful selection' : \n        'Limited betting opportunities - focus on highest confidence games only'\n  }\n};\n\nreturn globalSummary;"
+      },
+      "id": "s9t0u1v2-w3x4-y5z6-a7b8-c9d0e1f2g3h4",
+      "name": "Generate Global Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://espn-mcp-server-v2:3000/health",
+        "authentication": "none",
+        "requestMethod": "GET",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "t0u1v2w3-x4y5-z6a7-b8c9-d0e1f2g3h4i5",
+      "name": "Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "u1v2w3x4-y5z6-a7b8-c9d0-e1f2g3h4i5j6",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "healthy",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "u1v2w3x4-y5z6-a7b8-c9d0-e1f2g3h4i5j6",
+      "name": "Check Server Health",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "message": "🚨 ESPN MCP Server is not healthy! Status: {{ $json.status }}",
+        "additionalFields": {
+          "channel": "#alerts",
+          "username": "ESPN-MCP-Bot"
+        }
+      },
+      "id": "v2w3x4y5-z6a7-b8c9-d0e1-f2g3h4i5j6k7",
+      "name": "Send Health Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [
+        4640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "message": "✅ ESPN MCP Workflow completed successfully!\n\n📊 **Analysis Summary:**\n- Total Games Analyzed: {{ $json.totalGamesAnalyzed }}\n- Average Confidence: {{ $json.averageConfidence }}%\n- Expected Profitability: {{ $json.expectedProfitability }}\n- High Confidence Games: {{ $json.overallDayOutlook.highConfidenceGames }}\n\n🏆 **Top 3 Best Value Bets:**\n{{ $json.top3BestValueBets.map((bet, i) => `${i+1}. ${bet.game} - ${bet.predictedWinner} (${bet.confidence}% confidence)`).join('\\n') }}\n\n⚠️ **Games to Avoid:**\n{{ $json.gamesToAvoid.map(game => `- ${game.game} (${game.confidence}% confidence)`).join('\\n') }}\n\n🌤️ **Weather Alerts:**\n{{ $json.weatherAlerts.map(alert => `- ${alert.game}: ${alert.alert}`).join('\\n') }}\n\n🏥 **Injury Alerts:**\n{{ $json.injuryAlerts.map(alert => `- ${alert.game}: ${alert.alert}`).join('\\n') }}",
+        "additionalFields": {
+          "channel": "#sports-analysis",
+          "username": "ESPN-AI-Analyst",
+          "icon_emoji": ":chart_with_upwards_trend:"
+        }
+      },
+      "id": "w3x4y5z6-a7b8-c9d0-e1f2-g3h4i5j6k7l8",
+      "name": "Send Analysis Report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [
+        4640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "message": "No games available for analysis today. Check back later or verify ESPN MCP Server connection.",
+        "additionalFields": {
+          "channel": "#sports-analysis",
+          "username": "ESPN-MCP-Bot"
+        }
+      },
+      "id": "x4y5z6a7-b8c9-d0e1-f2g3-h4i5j6k7l8m9",
+      "name": "No Games Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        400
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Initialize Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Variables": {
+      "main": [
+        [
+          {
+            "node": "Get Scoreboard Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scoreboard Data": {
+      "main": [
+        [
+          {
+            "node": "Check Games Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Games Available": {
+      "main": [
+        [
+          {
+            "node": "Split Games",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Games Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Games": {
+      "main": [
+        [
+          {
+            "node": "Extract Game Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Game Data": {
+      "main": [
+        [
+          {
+            "node": "Get Home Team Info",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Away Team Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Home Team Info": {
+      "main": [
+        [
+          {
+            "node": "Get Home Team Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Away Team Info": {
+      "main": [
+        [
+          {
+            "node": "Get Away Team Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Home Team Stats": {
+      "main": [
+        [
+          {
+            "node": "Get Injury Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Away Team Stats": {
+      "main": [
+        [
+          {
+            "node": "Get Injury Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Injury Reports": {
+      "main": [
+        [
+          {
+            "node": "Get Game Odds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Game Odds": {
+      "main": [
+        [
+          {
+            "node": "Get Weather Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather Data": {
+      "main": [
+        [
+          {
+            "node": "Get Matchup Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Matchup Analysis": {
+      "main": [
+        [
+          {
+            "node": "Get League News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get League News": {
+      "main": [
+        [
+          {
+            "node": "AI Analysis Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analysis Engine": {
+      "main": [
+        [
+          {
+            "node": "Format Analysis Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Analysis Results": {
+      "main": [
+        [
+          {
+            "node": "High Confidence Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Confidence Filter": {
+      "main": [
+        [
+          {
+            "node": "Aggregate All Games",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate All Games": {
+      "main": [
+        [
+          {
+            "node": "Generate Global Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Global Summary": {
+      "main": [
+        [
+          {
+            "node": "Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health Check": {
+      "main": [
+        [
+          {
+            "node": "Check Server Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Server Health": {
+      "main": [
+        [
+          {
+            "node": "Send Analysis Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Health Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "espn-mcp-workflow-v2"
+  },
+  "id": "espn-mcp-automation-workflow",
+  "tags": [
+    {
+      "createdAt": "2024-10-XX",
+      "updatedAt": "2024-10-XX",
+      "id": "sports-automation",
+      "name": "Sports Automation"
+    },
+    {
+      "createdAt": "2024-10-XX", 
+      "updatedAt": "2024-10-XX",
+      "id": "ai-analysis",
+      "name": "AI Analysis"
+    },
+    {
+      "createdAt": "2024-10-XX",
+      "updatedAt": "2024-10-XX", 
+      "id": "betting-predictions",
+      "name": "Betting Predictions"
+    }
+  ]
+}

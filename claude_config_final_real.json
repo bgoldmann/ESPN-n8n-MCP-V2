@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "espn-real": {
+      "command": "node",
+      "args": ["/Users/berniegoldmann/Desktop/Project/mcp/ESPN MCP V2/dist/final-real-espn-server.js"]
+    }
+  }
+}

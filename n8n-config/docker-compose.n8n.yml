@@ -1,0 +1,158 @@
+# n8n Docker Compose Configuration for ESPN MCP Server Integration
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: espn-mcp-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Load environment variables from file
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_LOG_LEVEL=info
+      
+      # Security Configuration
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=espn_mcp_admin_2024!
+      
+      # Database Configuration
+      - DB_TYPE=sqlite
+      - DB_SQLITE_DATABASE=/home/node/.n8n/database.sqlite
+      
+      # Execution Configuration
+      - EXECUTIONS_PROCESS=main
+      - EXECUTIONS_MODE=queue
+      - EXECUTIONS_TIMEOUT=3600
+      - EXECUTIONS_TIMEOUT_MAX=7200
+      
+      # Queue Configuration
+      - QUEUE_BULL_REDIS_HOST=redis
+      - QUEUE_BULL_REDIS_PORT=6379
+      - QUEUE_BULL_REDIS_DB=0
+      
+      # Webhook Configuration
+      - WEBHOOK_URL=http://n8n:5678/
+      
+      # File System Configuration
+      - N8N_USER_FOLDER=/home/node/.n8n
+      
+      # Editor Configuration
+      - N8N_EDITOR_BASE_URL=http://localhost:5678/
+      
+      # Timezone Configuration
+      - GENERIC_TIMEZONE=America/New_York
+      
+      # Encryption Configuration
+      - N8N_ENCRYPTION_KEY=espn_mcp_encryption_key_2024_secure
+      
+      # Metrics Configuration
+      - N8N_METRICS=true
+      - N8N_METRICS_PREFIX=n8n_espn_mcp
+      
+      # Workflow Execution Configuration
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=all
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=true
+      
+      # ESPN MCP Integration
+      - ESPN_MCP_BASE_URL=http://espn-mcp-server-v2:3000
+      - ESPN_MCP_HEALTH_CHECK_URL=http://espn-mcp-server-v2:3000/health
+      - ESPN_MCP_TIMEOUT=30000
+      
+      # Sports Analysis Configuration
+      - SPORTS_ANALYSIS_ENABLED=true
+      - SPORTS_ANALYSIS_CONFIDENCE_THRESHOLD=75
+      - SPORTS_ANALYSIS_MAX_GAMES=50
+      
+      # Betting Analysis Configuration
+      - BETTING_ANALYSIS_ENABLED=true
+      - BETTING_ANALYSIS_MIN_CONFIDENCE=60
+      - BETTING_ANALYSIS_MAX_RISK=high
+      
+      # Workflow Automation Configuration
+      - N8N_WORKFLOW_AUTOMATION_ENABLED=true
+      - N8N_WORKFLOW_SCHEDULER_ENABLED=true
+      
+      # ESPN MCP Workflow Configuration
+      - ESPN_MCP_WORKFLOW_SCHEDULE=0 */6 * * *
+      - ESPN_MCP_WORKFLOW_TIMEOUT=3600
+      - ESPN_MCP_WORKFLOW_RETRY_ATTEMPTS=3
+      - ESPN_MCP_WORKFLOW_RETRY_DELAY=5000
+      
+      # Performance Configuration
+      - N8N_MAX_EXECUTION_TIMEOUT=7200
+      - N8N_DEFAULT_EXECUTION_TIMEOUT=3600
+      - NODE_OPTIONS=--max-old-space-size=4096
+      
+      # Health Check Configuration
+      - N8N_HEALTH_CHECK_ENABLED=true
+      - N8N_HEALTH_CHECK_INTERVAL=30000
+      
+      # Workflow Monitoring Configuration
+      - N8N_WORKFLOW_MONITORING_ENABLED=true
+      - N8N_WORKFLOW_MONITORING_RETENTION_DAYS=30
+      
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflows:/home/node/.n8n/workflows:ro
+      - ./n8n-config/n8n.env:/home/node/.n8n/n8n.env:ro
+    networks:
+      - espn-mcp-network
+    depends_on:
+      - redis
+      - espn-mcp-server
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "com.espn.mcp.n8n.version=latest"
+      - "com.espn.mcp.n8n.description=ESPN MCP n8n Workflow Automation"
+      - "traefik.enable=true"
+      - "traefik.http.routers.n8n.rule=Host(`n8n.local`)"
+      - "traefik.http.services.n8n.loadbalancer.server.port=5678"
+
+  # Redis for n8n queue management
+  redis:
+    image: redis:7-alpine
+    container_name: espn-mcp-n8n-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_n8n_data:/data
+    networks:
+      - espn-mcp-network
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "com.espn.mcp.n8n.redis.enabled=true"
+
+  # ESPN MCP Server (reference to main service)
+  espn-mcp-server:
+    external: true
+    container_name: espn-mcp-server-v2
+
+volumes:
+  n8n_data:
+    driver: local
+    name: espn-mcp-n8n-data
+  redis_n8n_data:
+    driver: local
+    name: espn-mcp-n8n-redis-data
+
+networks:
+  espn-mcp-network:
+    external: true
+    name: espn-mcp-network
